@@ -68,14 +68,14 @@ def solve(t,v):
 			k=l(z[o:2*o])
 			j=l(u)
 			if j-b>max(.2,3*m(x)):
-				v=j-k>2*m(u)and j-y>.2
+				v=j-k>2*m(u)and j-y>.15
 				if v:
 					while i>2 and l(e[i-2:i+1])>max(b+.02,l(x,.85))and c[i-1]>d:
 						i-=1
 				p=min(p,(a[0],3-v,c[i-1]if v else.5*(c[i-1]+c[i])))
 	if not p[1]:
 		for k in range(2,6):
-			if t[-1]-t[-k]<7:
+			if t[-1]-.5*(t[-k-1]+t[-k])<7:
 				x,z=r[:-k],r[-k:]
 				if min(z)>l(e[:-1],.9)+3*m(x)>x[-1]:
 					return 1,None
