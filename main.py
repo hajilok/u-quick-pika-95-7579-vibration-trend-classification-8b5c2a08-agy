@@ -1,149 +1,89 @@
-import json,math,os
-from bisect import bisect_left as bl
-
-def q(a,p=.5):
- s=sorted(a)
- return s[int(p*(len(s)-1))]
-
-def l1(a,c):
- return sum(abs(x-c)for x in a)
-
-def md(a,c):
- return max(.02,q([abs(x-c)for x in a]))
-
-def sm(a):
- return[q(a[max(0,i-1):i+2])for i in range(len(a))]
-
-def fit(t,y,t0,tm,t1):
- n=len(t)
- w1,w2=tm-t0,t1-tm
- r=[min(1,max(0,(x-t0)/w1))for x in t]
- u=[max(0,(x-tm)/w2)for x in t]
- mr,mu,my=sum(r)/n,sum(u)/n,sum(y)/n
- a=b=c=p=g=0
- for i,j,z in zip(r,u,y):
-  i-=mr;j-=mu;z-=my
-  a+=i*i;b+=i*j;c+=j*j;p+=i*z;g+=j*z
- d=a*c-b*b
- d1,d2=((c*p-b*g)/d,(a*g-b*p)/d)if d>1e-9 else(0,0)
- if d2<0:d1,d2=(p/a if a>1e-9 else 0),0
- if d1<=1e-9 or d2>0 and d1/w1<.1*d2/w2:return 1e9,0
- b0=my-d1*mr-d2*mu
- return sum(abs(z-b0-d1*i-d2*j)for i,j,z in zip(r,u,y)),d2
-
+import math
+import os
+import json
+def l(a,p=.5):
+	return sorted(a)[int(p*(len(a)-1))]
+def f(a):
+	c=l(a)
+	return sum(abs(x-c)for x in a)
+def m(a):
+	c=l(a)
+	return max(.02,l([abs(x-c)for x in a]))
 def solve(t,v):
- n=len(v)
- y=[math.log(x)for x in v]
- s=sorted(y)
- fl=[]
- for g,k in sorted([(s[k+1]-s[k],k)for k in range(n-3)if s[k+1]-s[k]>=.4],reverse=1)[:6]:
-  h={i for i in range(n)if y[i]>s[k]}
-  f=lambda d:[t[i]for i in h if(i-1 in h)+(i+1 in h)>=d]
-  a=f(2)or f(1)
-  if a and(len(h)>=max(4,n//5)or len(a)>2):
-   r=s[k+1+len(h)//4]-s[k//2]
-   e=[t[i]for i in range(n)if i not in h]
-   u,w=min(a),max(a)
-   if any(u<x<w for x in e)and r>=1 or g>=1.1 and(r>=1.8 or w-u<14 and r>=1.2):
-    fl=e
-    t,y=zip(*[(t[i],y[i])for i in range(n)if i in h]);break
- m=len(t)
- if m<15 or t[-1]-t[0]<14:return"insufficient_data",None
- g=max(.5,5.5*md([y[i+1]-y[i]for i in range(m-1)],0))
- ci=[]
- for i in range(m):
-  a,b=(y[1],q(y[1:5]))if i<1 else(y[-2],q(y[-5:-1]))if i==m-1 else(y[i-1],y[i+1])
-  u,w=y[i]-a,y[i]-b
-  if not(u*w>0 and abs(u)>g<abs(w)):ci.append(i)
- if len(ci)<10:return"no_change",None
- tr,yr=[t[i]for i in ci],[y[i]for i in ci]
- sp=tr[-1]-tr[0]
- gp=max(3,5*sp/len(tr))
- ia=lambda a,b:b-a>=gp or bl(fl,b)>bl(fl,a+1e-9)
- bw=max(.2,sp/120 if len(tr)>150 else 0)
- ct,cy=[],[]
- i=0
- while i<len(tr):
-  j=i+1
-  while j<len(tr)and tr[j]-tr[i]<bw:j+=1
-  ct.append(q(tr[i:j]));cy.append(q(yr[i:j]));i=j
- mc=len(ct)
- t1=ct[-1]
- l0=l1(cy,q(cy))
- rm=sm(cy)
- el=lambda x:(k:=bl(t,x))>5 and m-k>6 and t[k-1]-t[0]>=9.8 and(t[-1]-t[k]>=12 or t[-1]-x>=13)
- bs=(l0,0)
- br=(l0,0,0)
- for i in range(1,mc):
-  a,b=cy[:i],cy[i:]
-  b0,b1=q(a),q(b)
-  if b1>b0:bs=min(bs,(l1(a,b0)+l1(b,b1),i))
-  t0=.5*(ct[i-1]+ct[i])
-  if i>2 and mc-i>4 and el(t0):
-   for f in(.22,.5):
-    lr,d=fit(ct,cy,t0,t0+f*(t1-t0),t1)
-    if lr<br[0]:br=(lr,t0,d)
- lr,ta=bs[0],0
- if bs[1]:
-  k=bs[1];a=cy[:max(3,k*3//4)];b0=q(a);c=md(a,b0);b1=q(cy[k:]);p=q(a,.85)
-  h=max(b0+max(.1,2*c,.15*(b1-b0)),p+c if p-b0>max(.1,2.5*c)else-9)
-  i=k
-  while i>1 and(rm[i-1]>h or cy[i-1]>h and cy[i]>h):i-=1
-  ta=.5*(ct[i-1]+ct[i])
-  w=max(1e-9,ct[k]-ta)
-  b0=q(cy[:i])
-  lr=min(lr,sum(abs(z-b0-(b1-b0)*min(1,max(0,(x-ta)/w)))for x,z in zip(ct,cy)))
- bp=(l0,0)
- for i in range(4,mc-4):
-  t0=.5*(ct[i-1]+ct[i])
-  if not el(t0):continue
-  p0=cy[:i];b0=q(p0);c=md(p0,b0)
-  if cy[i]<b0+max(.2,3*c):continue
-  for j in range(i+2,mc-3):
-   d=ct[j]-ct[i]
-   if d<1.2 and ct[j+1]-ct[i]<1.8:continue
-   if d>.5*sp:break
-   a=cy[i:j+1];s=q(a);p2=cy[j+1:]
-   if p2[0]>b0+.7*(s-b0)or s-b0<max(.22,4*c):continue
-   h,b=q(a,.75),q(p2)
-   if h-b<.55*(h-b0)or s-b<.45*(s-b0):continue
-   if ia(ct[i-1],ct[i])and d<=3 and cy[i]>=max(a)-.1 and cy[i]>cy[j]:continue
-   o=[rm[k]for k in range(mc)if not i-1<=k<=j+1 and not(k and ia(ct[k-1],ct[k]))]
-   if o and s<q(o,.92)+max(.15,2.5*c):continue
-   bp=min(bp,(l1(p0,b0)+l1(a,s)+l1(p2,b),t0))
- ps=0
- ri,ti,d=br
- lb,tb=(ri,ti)if ri<lr and ti else(lr,ta)
- if tb:
-  i=bl(ct,tb)
-  if i>2 and mc-i>3:
-   a,b=cy[:i],cy[i:]
-   b0,b1=q(a),q(b)
-   r=t1-tb
-   e=cy[bl(ct,tb+.65*r):]or b[-3:]
-   em,c=q(e),md(a,b0)
-   if em-b0>=.15 and max(b1-b0,em-b0)>=max(.18,3.5*c)and lb<=.82*l0 and(q(b,.85)-q(a,.85)>=.12 or q(b,.25)-q(a,.25)>=.12)and el(tb):
-    p=[q(cy[bl(ct,tb+k*r/3):bl(ct,tb+(k+1)*r/3+(k>1))]or[b1])for k in range(3)]
-    c=md(e,p[2])
-    u=p[2]-p[1]>=max(.07,1.8*c)and p[2]-p[0]>=max(.15,3*c)and d>=.12
-    ps=(ri,"sustained_rise",ti)if u else(lr,"step_stable",ta if ta and el(ta)else tb)
- if bp[1]and(not ps or bp[0]<ps[0]*.95):return"spike_recovery",bp[1]
- if ps:return ps[1],ps[2]
- for k in 5,4,3,2:
-  if len(ci)<=k+5:continue
-  i=ci[-k]
-  if i<1 or t[-1]-.5*(t[i-1]+t[i])>=7:continue
-  a,b=yr[:-k],yr[-k:]
-  c=q(a);d=md(a,c)
-  h=max(c+max(.3,5*d),q(sm(a),.92)+max(.2,3*d))
-  if min(b)>h and a[-1]<=h and not(ia(t[i-1],t[i])and b[0]>b[-1]+.1):return"insufficient_data",None
- return"no_change",None
-
-g=os.environ.get
-a,b=g("MAKEFUN_INPUT_DIR","/input"),g("MAKEFUN_OUTPUT_DIR","/output")
-os.makedirs(b,exist_ok=1)
-for f in os.listdir(a):
- if f.endswith(".in"):
-  d=json.load(open(a+"/"+f))
-  l,o=solve(d["timestamps"],d["values"])
-  json.dump({"label":l,"onset_time":o},open(b+"/"+f[:-2]+"out","w"))
+	y=[math.log(x)for x in v]
+	s=sorted(y)
+	n=len(y)
+	g,k=max((s[i+1]-s[i],i)for i in range(n*9//10))
+	c=s[k]+.2
+	r=s[(n+k)//2]-s[k//2]
+	a=[t[i]for i in range(1,n-1)if min(y[i-1:i+2])>c]
+	if g>.4 and r>1 and a and(r>2 or any(a[0]<x<a[-1]for x,z in zip(t,y)if z<c)):
+		t,y=zip(*[(x,z)for x,z in zip(t,y)if z>c])
+	n=len(t)
+	s=t[-1]-t[0]
+	if n<15 or s<14:
+		return 1,None
+	p=[y[2],*y,y[-3]]
+	r=[y[i]if abs(y[i]-(z:=l(p[i:i+3])))<1 else z for i in range(n)]
+	c=[]
+	e=[]
+	i=0
+	while i<n:
+		j=i
+		while j<n and t[j]<t[i]+s/120:
+			j+=1
+		c+=[t[i]]
+		e+=[l(r[i:j])]
+		i=j
+	n=len(c)
+	w=f(e)
+	d=max(t[5],t[0]+10)
+	h=min(t[-7],t[-1]-13)
+	a=.85*w,0
+	p=w,0,None
+	for i in range(1,n-3):
+		x,z=e[:i],e[i:]
+		b=l(x)
+		k=f(x)
+		if l(z)>b:
+			a=min(a,(k+f(z),i))
+		if d<c[i]<h and e[i]>b+.2:
+			v=m(x)
+			for j in range(i+3,n-2):
+				o=c[j-1]-c[i]
+				y=l(e[i:j])
+				if o<.5*s and 2*l(e[j:])<y+b and(c[i]-c[i-1]<3 or o>3)and y>l(e[:i-1]+e[j+1:],.9)+max(.2,2*v):
+					p=min(p,(k+f(e[i:j])+f(e[j:]),4,.5*(c[i-1]+c[i])))
+	if i:=a[1]:
+		x=e[:i*3//4+1]
+		g=l(x,.9)+m(x)
+		while i>1 and l(e[i-2:i+1])>g:
+			i-=1
+		if d<c[i]<h:
+			x,z=e[:i],e[i:]
+			b=l(x)
+			o=len(z)//3
+			u=z[2*o:]
+			y=l(z[:o])
+			k=l(z[o:2*o])
+			j=l(u)
+			if j-b>max(.2,3*m(x)):
+				v=j-k>2*m(u)and j-y>.2
+				if v:
+					while i>2 and l(e[i-2:i+1])>max(b+.02,l(x,.85))and c[i-1]>d:
+						i-=1
+				p=min(p,(a[0],3-v,c[i-1]if v else.5*(c[i-1]+c[i])))
+	if not p[1]:
+		for k in range(2,6):
+			if t[-1]-t[-k]<7:
+				x,z=r[:-k],r[-k:]
+				if min(z)>l(e[:-1],.9)+3*m(x)>x[-1]:
+					return 1,None
+	return p[1],p[2]
+a=os.environ.get("MAKEFUN_INPUT_DIR","/input")
+b=os.environ.get("MAKEFUN_OUTPUT_DIR","/output")
+for x in os.listdir(a):
+	if x[-3:]==".in":
+		d=json.load(open(a+"/"+x))
+		k,o=solve(d["timestamps"],d["values"])
+		json.dump({"label":"no_change insufficient_data sustained_rise step_stable spike_recovery".split()[k],"onset_time":o},open(b+"/"+x[:-2]+"out","w"))
